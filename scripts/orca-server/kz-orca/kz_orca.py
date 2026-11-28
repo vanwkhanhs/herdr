@@ -40,7 +40,10 @@ import time
 import uuid
 
 HOME = os.path.expanduser('~')
-ORCA = os.path.join(HOME, '.local', 'bin', 'orca')
+# Goi THANG launcher, khong qua ~/.local/bin/orca: tu Orca 1.4.277 file do la "dispatcher",
+# ngoai pane Orca (watcher chay bang systemd) no do PATH va exec /usr/bin/orca = trinh doc
+# man hinh GNOME -> 'status' loi mai, watcher ket o buoc cho runtime (28/11/2026).
+ORCA = os.path.join(HOME, '.local', 'opt', 'orca', 'app', 'resources', 'bin', 'orca-ide')
 BASE = os.path.dirname(os.path.abspath(__file__))
 STATE = os.path.join(HOME, '.local', 'state', 'kz-orca')
 PANES = os.path.join(STATE, 'panes.json')
