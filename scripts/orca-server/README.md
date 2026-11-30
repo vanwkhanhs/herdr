@@ -123,7 +123,7 @@ Ban Linux cua `scripts/orca/*.ps1`. Ma nguon `kz-orca/`, cai bang
 
 | Thanh phan | Viec |
 |---|---|
-| `kz-orca-watcher.service` | client bam/xem project dang ngu -> dung 3 pane; client dong tab layout -> ngu han (dong tab phu thi giu nguyen); Orca server khoi dong lai -> cho moi project ngu |
+| `kz-orca-watcher.service` | client bam/xem project dang ngu -> dung 3 pane; client dong tab layout -> ngu han (dong tab phu thi giu nguyen); Orca server khoi dong lai -> cho moi project ngu; project khong chay gi qua 60 phut -> cho ngu (`IDLE_SLEEP_MIN`) |
 | `pane.sh` | lenh khoi dong pane (source): ghi vai tro vao so dang ky, chon phien, `ngu` trong debug |
 | hook `SessionStart` | ghi ma phien theo vai tro -> lan sau builder/reviewer mo dung phien cua minh |
 | hook `Stop` | builder sua code xong -> reviewer; reviewer co `KET LUAN:` -> builder (toi da 3 vong) |
@@ -144,6 +144,15 @@ Trang thai: `~/.local/state/kz-orca/` (`panes.json`, `sessions.json`, `watch.jso
   `panes.json`. **Loi 10/11/2026:** dong mot tab terminal phu cua SDK_RV1126B -> watcher cho
   ngu ca project, roi bam lai khong mo duoc (cho tab dong lam `suppressed`, chi go khi roi
   project >45 s, ma client lai lam moi 60 s/lan).
+- **Orca 1.4.277 (28/11/2026):** gan nhu MOI `git.exec` co `"git.admission_tier":"status"`
+  (ca `worktree list` chay nen cho tung project) -> khop chuoi `"status"` tran la danh thuc ca
+  10 project. Phai khop dung `"git.subcommand"`. Het lam moi status dinh ky. Client con chay
+  `for-each-ref` nen cho NHIEU worktree trong 1-3 s -> bo qua (`FER_BURST`), cu bam that
+  chi cham 1 worktree.
+- **Tu ngu khi ranh** (`IDLE_SLEEP_MIN` = 60 phut): tinh la dang chay neu pane co tien trinh
+  dang lam (doc `ORCA_TERMINAL_HANDLE` trong /proc - Claude ranh KHONG co tien trinh con),
+  Claude vua ghi transcript, pane debug vua co output, vua bam/xem. Output pane Claude KHONG
+  tinh: Claude ve lai man hinh moi khi client noi lai. Ngu xong chi mo lai khi bam.
 - `terminal split` tra `result.split.handle`, `create` tra `result.terminal.handle`.
 - Python 3.6 + locale C giai ma ASCII -> vo voi tieng Viet. Moi lenh con giai ma UTF-8
   bang tay; unit dat `LANG=C.UTF-8`.

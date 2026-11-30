@@ -7,7 +7,8 @@ Mot file, nhieu lenh con:
 
   watch                  daemon (systemd kz-orca-watcher): bam project -> dung layout,
                          client dong tab layout -> cho ngu han, Orca server khoi dong
-                         lai -> cho moi project ngu
+                         lai -> cho moi project ngu, project khong chay gi qua
+                         IDLE_SLEEP_MIN phut -> cho ngu
   layout <path>          dung layout cho mot project (bo qua neu da lanh)
   sleep  <path>          cho project ngu: dong het terminal bang --all
   register <role> <path> pane.sh goi luc pane khoi dong: ghi vai tro vao so dang ky
@@ -25,6 +26,9 @@ KHAC LAPTOP - do that 29/10/2026:
   - Bam project tren sidebar (ca bam lai project dang xem) -> 'git for-each-ref' trong
     worktree do. Lenh nay KHONG chay dinh ky (do 10/11: khoang cach giua cac lan bat
     thuong, 3 s .. vai ngay) -> dung lam tin hieu "nguoi dung bam".
+  - Orca 1.4.277 (28/11/2026): gan nhu MOI git.exec co "git.admission_tier":"status" (ca
+    'worktree list' chay nen cho tung project) -> phai khop DUNG "git.subcommand". Het lam
+    moi status dinh ky. for-each-ref con chay nen cho nhieu worktree trong 1-3 s.
   - Client dong tab -> 'runtime.session-tabs.close' kem deviceId + tabId. Lenh dong chay
     tai server (chinh watcher nay) KHONG ghi su kien nay -> khong tu hieu nham minh.
 """
@@ -65,6 +69,15 @@ CLICK_GAP = 15
 # Cho Orca khoi phuc tab cu xong (pane tu dang ky vai tro) truoc khi ket luan project
 # hong va dung lai. Chi cho khi project da co terminal; project trong thi dung ngay.
 RESTORE_SETTLE = 8
+# Tu cho ngu project khong chay gi trong chung nay phut (0 = tat). "Chay" = pane co tien
+# trinh dang lam (Claude goi tool, debug chay lenh), Claude vua ghi transcript, pane debug
+# vua co output, nguoi dung vua bam / xem project. Kiem tra moi IDLE_CHECK giay.
+IDLE_SLEEP_MIN = 60
+IDLE_CHECK = 60
+# Client 1.4.277 lam moi nen: for-each-ref cho NHIEU worktree trong 1-3 s (do 30/11/2026:
+# KzFlashTool, kz_e32, smart_lock cung mot giay). Cu bam that chi cham 1 worktree.
+FER_BURST = 3
+GIT_SUB = re.compile(r'"git\.subcommand":"([^"]+)"')
 MAX_ROUNDS = 3
 MARKER = '[auto-review]'
 
@@ -245,6 +258,111 @@ def layout_tab(path, tab):
 
 def forget_panes(path):
     update_json(PANES, lambda d: {h: v for h, v in d.items() if v.get('path') != path}, {})
+
+
+# ---------------------------------------------------------------- tu ngu khi ranh
+def busy_handles(handles):
+    """Pane nao dang chay gi do (doc /proc). Moi tien trinh trong pane mang bien
+    ORCA_TERMINAL_HANDLE cua pane. Khong tinh: shell goc (session leader, cha ngoai pane),
+    chinh Claude va shell boc Claude. Do 30/11/2026: Claude ranh KHONG co tien trinh con,
+    dang goi tool thi co (bash -c, cung la session leader nhung cha la claude); debug ranh
+    chi co bash. Tien trinh nen bi doi cha (nohup, &) van mang bien -> van tinh."""
+    handles = set(handles)
+    owner, parent, name, state, sess = {}, {}, {}, {}, {}
+    for d in os.listdir('/proc'):
+        if not d.isdigit():
+            continue
+        pid = int(d)
+        try:
+            with open('/proc/%d/environ' % pid, 'rb') as f:
+                m = re.search(rb'(?:^|\0)ORCA_TERMINAL_HANDLE=([^\0]*)', f.read())
+            h = m.group(1).decode('ascii', 'replace') if m else None
+            if h not in handles:
+                continue
+            with open('/proc/%d/stat' % pid) as f:
+                st = f.read()
+        except Exception:
+            continue
+        rest = st[st.rfind(')') + 2:].split()          # state ppid pgrp session ...
+        owner[pid], name[pid] = h, st[st.find('(') + 1:st.rfind(')')]
+        state[pid], parent[pid], sess[pid] = rest[0], int(rest[1]), int(rest[3])
+    wrap = set()                                       # claude + to tien boc no trong pane
+    for pid in owner:
+        if name[pid] == 'claude':
+            q = pid
+            while q in owner and q not in wrap:
+                wrap.add(q)
+                q = parent[q]
+    busy = set()
+    for pid, h in owner.items():
+        root = sess[pid] == pid and owner.get(parent[pid]) != h
+        if not root and pid not in wrap and state[pid] != 'Z':
+            busy.add(h)
+    return busy
+
+
+def transcript_time(path):
+    """Lan cuoi Claude (bat ky phien nao cua project) ghi transcript."""
+    try:
+        return max(e.stat().st_mtime for e in os.scandir(claude_dir(path))
+                   if e.name.endswith('.jsonl'))
+    except (OSError, ValueError):
+        return 0
+
+
+def idle_projects(active, since):
+    """Project quan ly dang co terminal ma khong chay gi qua IDLE_SLEEP_MIN phut.
+    active: path -> lan cuoi nguoi dung bam / xem (watcher ghi); since: luc watcher chay."""
+    terms = terminals()
+    if not terms:
+        return []
+    busy = busy_handles(t['handle'] for t in terms)
+    reg = load_json(PANES, {})
+    now = time.time()
+    out = []
+    for p in projects():
+        mine = [t for t in terms if norm(t.get('worktreePath', '')) == p['path']]
+        if not mine:
+            continue
+        if any(t['handle'] in busy for t in mine):
+            active[p['path']] = now
+            continue
+        # Output chi tinh pane KHONG phai builder/reviewer: Claude ve lai man hinh moi khi
+        # client noi lai (do 30/11: moi pane Claude cung co output mot luc, debug thi khong)
+        outs = [(t.get('lastOutputAt') or 0) / 1000.0 for t in mine
+                if reg.get(t['handle'], {}).get('role') not in ('builder', 'reviewer')]
+        last = max([active.get(p['path'], since), transcript_time(p['path'])] + outs)
+        if now - last >= IDLE_SLEEP_MIN * 60:
+            out.append(p['path'])
+    return out
+
+
+def trace_time(line):
+    m = re.search(r'"startTimeUnixNano":"(\d+)"', line)
+    return int(m.group(1)) / 1e9 if m else 0
+
+
+def fer_burst(line, path):
+    """Cac worktree KHAC cung chay for-each-ref trong +-FER_BURST s quanh dong nay (doc
+    duoi trace, cho du FER_BURST s sau moc cua dong). Khac rong = client lam moi nen."""
+    t = trace_time(line)
+    wait = t + FER_BURST + 0.5 - time.time()
+    if wait > 0:
+        time.sleep(min(wait, FER_BURST + 1))
+    others = set()
+    try:
+        with io.open(TRACE, 'rb') as f:
+            f.seek(max(0, os.path.getsize(TRACE) - 512 * 1024))
+            tail = f.read().decode('utf-8', 'replace')
+    except OSError:
+        return others
+    for l in tail.split('\n'):
+        sub = GIT_SUB.search(l)
+        if sub and sub.group(1) == 'for-each-ref' and abs(trace_time(l) - t) <= FER_BURST:
+            m = re.search(r'"cwd":"([^"]+)"', l)
+            if m and norm(m.group(1)) != path:
+                others.add(norm(m.group(1)))
+    return others
 
 
 # ---------------------------------------------------------------- pane.sh goi
@@ -450,6 +568,8 @@ def cmd_watch():
     suppressed = set()      # client vua dong tab: khong dung lai cho toi khi bam lai
     last_view = None
     last_rid_check = time.time()
+    started = last_idle_check = time.time()
+    active = {}             # path -> lan cuoi nguoi dung bam / xem (tu ngu khi ranh)
     paths = {p['path'] for p in projects()}
 
     while True:
@@ -461,6 +581,11 @@ def cmd_watch():
             if r and r != rid:
                 log('runtime doi %s -> %s - khoi dong lai watcher' % (rid, r))
                 sys.exit(1)                            # systemd chay lai, nhanh "server moi"
+        if IDLE_SLEEP_MIN and now - last_idle_check > IDLE_CHECK:
+            last_idle_check = now
+            for path in idle_projects(active, started):
+                suppressed.add(path)                   # chi mo lai khi nguoi dung bam
+                sleep_project(path, 'khong chay %d phut' % IDLE_SLEEP_MIN)
         try:
             size = os.path.getsize(TRACE)
         except OSError:
@@ -478,7 +603,10 @@ def cmd_watch():
         offset += cut + 1
         for raw in chunk[:cut].split(b'\n'):
             line = raw.decode('utf-8', 'replace')
-            if 'git.exec' in line and ('"status"' in line or '"for-each-ref"' in line):
+            # Khop DUNG ten lenh: tu 1.4.277 moi git.exec co "git.admission_tier":"status"
+            # -> khop '"status"' tran la danh thuc ca 10 project (28/11/2026)
+            sub = GIT_SUB.search(line) if 'git.exec' in line else None
+            if sub and sub.group(1) in ('status', 'for-each-ref'):
                 m = re.search(r'"cwd":"([^"]+)"', line)
                 if not m:
                     continue
@@ -486,15 +614,21 @@ def cmd_watch():
                 if path not in paths:
                     continue
                 click = False
-                if '"for-each-ref"' in line:
+                if sub.group(1) == 'for-each-ref':
                     # Bam project tren sidebar. Bam lai project vua ngu phai mo duoc ngay -
                     # truoc day phai roi project >45 s moi mo lai (do 10/11/2026).
                     click = now - last_click.get(path, 0) > CLICK_GAP
                     last_click[path] = now
                     if not click:
                         continue
+                    others = fer_burst(line, path)
+                    if others:
+                        log('%s: for-each-ref cung luc %d worktree khac - client lam moi nen,'
+                            ' khong tinh la bam' % (os.path.basename(path), len(others)))
+                        continue
                 new_view = now - last_seen.get(path, 0) > VIEW_GAP
                 last_seen[path] = now
+                active[path] = now
                 if new_view or click:
                     suppressed.discard(path)
                 changed = path != last_view
