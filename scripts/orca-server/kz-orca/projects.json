@@ -28,6 +28,10 @@
         "path":  "~/project_kztek/SDK_RV1126B"
     },
     {
+        "name":  "SDK_RV1103",
+        "path":  "~/project_kztek/SDK_RV1103"
+    },
+    {
         "name":  "SSC37X_CAM",
         "path":  "~/project_kztek/SSC37X_CAM"
     },

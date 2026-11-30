@@ -12,7 +12,7 @@ import io, json, os, socket, sys, unicodedata, uuid
 PLAN = [
     ('Kztek_Firmwave', ['KZ_E02.NET', 'kz_e16.net_firmware-dev1', 'kz_e32.net_firmware-dev1',
                         'smart_lock_control_12ch', 'EV_CS_10CH_V1.0', 'KZ_FP_MODULE']),
-    ('Linux_SoC', ['SDK_RV1126B', 'SSC37X_CAM', 'BUILD_LUCKFOX3566']),
+    ('Linux_SoC', ['SDK_RV1126B', 'SDK_RV1103', 'SSC37X_CAM', 'BUILD_LUCKFOX3566']),
     ('Tools', ['KzFlashTool', 'herdr-backup']),
     ('Hardware', ['Cam báo trống', 'Bộ nhận diện khuôn mặt']),
 ]
