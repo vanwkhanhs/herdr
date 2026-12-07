@@ -42,5 +42,9 @@
     {
         "name":  "KZ_FP_MODULE",
         "path":  "~/Kztek_Firmwave/Fingerprint/KZ_FP_MODULE"
+    },
+    {
+        "name":  "ESP32-RS232",
+        "path":  "~/personal/ESP32-RS232"
     }
 ]

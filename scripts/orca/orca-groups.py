@@ -15,6 +15,7 @@ PLAN = [
     ('Linux_SoC', ['SDK_RV1126B', 'SDK_RV1103', 'SSC37X_CAM', 'BUILD_LUCKFOX3566']),
     ('Tools', ['KzFlashTool', 'herdr-backup']),
     ('Hardware', ['Cam báo trống', 'Bộ nhận diện khuôn mặt']),
+    ('Personal', ['ESP32-RS232']),   # project ca nhan, chi tren kztek-build
 ]
 DRY = '--dry' in sys.argv
 

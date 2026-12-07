@@ -268,8 +268,9 @@ Moi runtime giu danh sach nhom RIENG: nhom tao tren laptop khong sang kztek-buil
 ca hai may (server: `python3`, file phai bo CRLF). Them project moi -> them ten vao `PLAN`.
 
 - Kztek_Firmwave = firmware MCU (STM32 co `.ioc`; KZ_FP_MODULE chua chot chip nhung cung la firmware).
-- Linux_SoC = SDK_RV1126B, SSC37X_CAM, BUILD_LUCKFOX3566. Tools = KzFlashTool, herdr-backup.
+- Linux_SoC = SDK_RV1126B, SDK_RV1103, SSC37X_CAM, BUILD_LUCKFOX3566. Tools = KzFlashTool, herdr-backup.
   Hardware = Cam bao trong, Bo nhan dien khuon mat (mach/tai lieu, chi laptop).
+  Personal = ESP32-RS232 (project ca nhan, chi server, `~/personal/` ngoai thu muc cong ty).
 - **Nhom 2 may PHAI cung ID.** Sidebar chi gop nhom trung ID (`getDistinctProjectGroups`,
   khong gop theo ten) -> laptop va server tu tao "Kztek_Firmwave" voi ID rieng = 2 tieu de.
   RPC khong cho dat ID, server cung khong nhan ID nhom la (`moveProject` doi thanh khong
@@ -281,7 +282,9 @@ ca hai may (server: `python3`, file phai bo CRLF). Them project moi -> them ten 
   trung ID: moi project don vao tieu de dau, tieu de thu hai nam trong (loi #30045, do that
   04/11/2026 tren laptop 1.4.225). Server khong ve sidebar nen phien ban server khong anh huong.
 - Them nhom MOI: tao o laptop truoc, roi lam lai buoc doi ID tren server. Chi them project
-  vao nhom da co thi chay `orca-groups.py` o ca hai may la du.
+  vao nhom da co thi chay `orca-groups.py` o ca hai may la du. Nhom chi co project o MOT
+  may (Hardware chi laptop, Personal chi server) thi tao thang o may do, KHONG can doi ID:
+  may kia khong co project cua nhom nen `orca-groups.py` bo qua, khong sinh nhom thu hai.
 - **Nhom con theo thu muc (Elevator)**: Orca >= 1.4.230 tu dung lai nhom con tu cau truc
   thu muc khi khoi dong (`createdFrom: folder-scan`, ID moi) va keo kz_e16/kz_e32 vao.
   Xoa la lan sau no lai dung -> giu, `orca-groups.py` bo qua project nam trong nhom con.
