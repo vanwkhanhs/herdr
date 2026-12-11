@@ -5,7 +5,9 @@
 #   systemctl --user restart orca-server
 [Unit]
 Description=Orca server (orca serve) - kztek-build
-After=default.target
+# KHONG dat After=default.target: default.target da Wants unit nay nen tu xep SAU no ->
+# thanh vong, systemd bo job kz-orca-watcher khi khoi dong may (11/12/2026: may bat
+# len khong co watcher, bam project chi ra shell trong, khong mo Claude).
 
 [Service]
 Environment=PATH=%h/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
