@@ -123,7 +123,7 @@ Ban Linux cua `scripts/orca/*.ps1`. Ma nguon `kz-orca/`, cai bang
 
 | Thanh phan | Viec |
 |---|---|
-| `kz-orca-watcher.service` | client bam/xem project dang ngu -> dung 3 pane; client dong tab layout -> ngu han (dong tab phu thi giu nguyen); Orca server khoi dong lai -> cho moi project ngu; project khong chay gi qua 60 phut -> cho ngu (`IDLE_SLEEP_MIN`) |
+| `kz-orca-watcher.service` | client bam/xem project dang ngu -> dung 3 pane; client dong tab layout -> ngu han (dong tab phu thi giu nguyen); Orca server khoi dong lai -> cho moi project ngu; project khong chay gi qua 60 phut -> cho ngu (`IDLE_SLEEP_MIN`); bam Sleep cua Orca -> don tab, cho ngu |
 | `pane.sh` | lenh khoi dong pane (source): ghi vai tro vao so dang ky, chon phien, `ngu` trong debug |
 | hook `SessionStart` | ghi ma phien theo vai tro -> lan sau builder/reviewer mo dung phien cua minh |
 | hook `Stop` | builder sua code xong -> reviewer; reviewer co `KET LUAN:` -> builder (toi da 3 vong) |
@@ -153,6 +153,12 @@ Trang thai: `~/.local/state/kz-orca/` (`panes.json`, `sessions.json`, `watch.jso
   dang lam (doc `ORCA_TERMINAL_HANDLE` trong /proc - Claude ranh KHONG co tien trinh con),
   Claude vua ghi transcript, pane debug vua co output, vua bam/xem. Output pane Claude KHONG
   tinh: Claude ve lai man hinh moi khi client noi lai. Ngu xong chi mo lai khi bam.
+- **Nut Sleep cua Orca** (1.4.277) giet moi pane nhung GIU tab + ban ghi agent (`agent list`:
+  `done`), `terminal list` khong con thay. Bam lai: Orca tu danh thuc tab cu bang lenh resume
+  rieng (khong qua `pane.sh`) trong khi watcher dung them layout -> sidebar 4-5 agent (EV_CS
+  15/12/2026). Watcher: moi pane da dang ky chet 2 lan kiem lien tiep (`SLEPT_CHECK` 5 s) ->
+  don nhu cho ngu; `build_layout` / `sleep_project` luon `close --all`, ke ca khi khong con
+  terminal song (`close --all` xoa ca tab ngu lan ban ghi agent - do that).
 - `terminal split` tra `result.split.handle`, `create` tra `result.terminal.handle`.
 - Python 3.6 + locale C giai ma ASCII -> vo voi tieng Viet. Moi lenh con giai ma UTF-8
   bang tay; unit dat `LANG=C.UTF-8`.

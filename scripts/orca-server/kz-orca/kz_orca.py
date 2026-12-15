@@ -78,6 +78,9 @@ IDLE_CHECK = 60
 # KzFlashTool, kz_e32, smart_lock cung mot giay). Cu bam that chi cham 1 worktree.
 FER_BURST = 3
 GIT_SUB = re.compile(r'"git\.subcommand":"([^"]+)"')
+# Nguoi dung bam Sleep cua Orca: moi pane da dang ky chet nhung tab + ban ghi agent van con.
+# Moi SLEPT_CHECK giay xem, thay 2 lan lien tiep thi don nhu watcher cho ngu.
+SLEPT_CHECK = 5
 MAX_ROUNDS = 3
 MARKER = '[auto-review]'
 
@@ -211,10 +214,11 @@ def build_layout(path, why=''):
                 log('%s: Orca da khoi phuc du pane - giu nguyen' % p['name'])
                 return False
         mine = [t for t in (terms or []) if norm(t.get('worktreePath', '')) == path]
-    if mine:
-        # --all: xoa luon tab, layout va resume record (PITFALLS #4)
-        orca('terminal', 'close', '--worktree', 'path:' + path, '--all')
-        forget_panes(path)
+    # --all: xoa luon tab, layout va resume record (PITFALLS #4). Goi ca khi khong con
+    # terminal song: tab Orca Sleep de lai khong hien trong terminal list, giu lai thi bam
+    # project Orca danh thuc tab cu + watcher dung tab moi = 4 agent (EV_CS 15/12/2026).
+    orca('terminal', 'close', '--worktree', 'path:' + path, '--all')
+    forget_panes(path)
 
     cmd = lambda role: '. %s %s' % (os.path.join(BASE, 'pane.sh'), role)
     # KHONG dat --title luc tao: co --title thi pane khong nhan ten OSC cua tien trinh
@@ -241,9 +245,8 @@ def sleep_project(path, why=''):
     p = project_of(path)
     if not p:
         return
-    terms = terminals() or []
-    if any(norm(t.get('worktreePath', '')) == p['path'] for t in terms):
-        orca('terminal', 'close', '--worktree', 'path:' + p['path'], '--all')
+    # Dong ca khi khong con terminal song - xem build_layout (tab Orca Sleep de lai)
+    orca('terminal', 'close', '--worktree', 'path:' + p['path'], '--all')
     forget_panes(p['path'])
     log('cho ngu %s%s' % (p['name'], ' (' + why + ')' if why else ''))
 
@@ -258,6 +261,18 @@ def layout_tab(path, tab):
 
 def forget_panes(path):
     update_json(PANES, lambda d: {h: v for h, v in d.items() if v.get('path') != path}, {})
+
+
+def slept_projects(terms):
+    """Project quan ly co pane da dang ky ma khong pane nao con song. Do 15/12/2026: nut
+    Sleep cua Orca giet ca 3 pane trong 1 s, giu tab + ban ghi agent (agent list: 'done');
+    bam lai thi Orca tu danh thuc tab cu bang lenh resume rieng (khong qua pane.sh) trong
+    khi watcher dung them layout moi -> sidebar hien 4-5 agent."""
+    alive = {t['handle'] for t in terms}
+    reg = load_json(PANES, {})
+    paths = {v.get('path') for v in reg.values()} & {p['path'] for p in projects()}
+    return {path for path in paths
+            if not any(h in alive for h, v in reg.items() if v.get('path') == path)}
 
 
 # ---------------------------------------------------------------- tu ngu khi ranh
@@ -570,6 +585,8 @@ def cmd_watch():
     last_rid_check = time.time()
     started = last_idle_check = time.time()
     active = {}             # path -> lan cuoi nguoi dung bam / xem (tu ngu khi ranh)
+    last_slept_check = time.time()
+    slept_seen = set()      # lan kiem truoc thay moi pane chet (Sleep cua Orca)
     paths = {p['path'] for p in projects()}
 
     while True:
@@ -586,6 +603,20 @@ def cmd_watch():
             for path in idle_projects(active, started):
                 suppressed.add(path)                   # chi mo lai khi nguoi dung bam
                 sleep_project(path, 'khong chay %d phut' % IDLE_SLEEP_MIN)
+        if now - last_slept_check > SLEPT_CHECK:
+            last_slept_check = now
+            terms = terminals()
+            # Danh sach rong cung bo qua: doc loi luc Orca ban thi tuong moi project chet.
+            # Bo sot khong sao - build_layout luon don tab cu truoc khi dung.
+            slept = slept_projects(terms) if terms else set()
+            for path in slept & slept_seen:            # 2 lan lien tiep, khong phai doc lech
+                if now - last_click.get(path, 0) < 3 * SLEPT_CHECK:
+                    # Sleep roi bam lai ngay (trong CLICK_GAP nen khong tinh la bam)
+                    build_layout(path, 'Orca Sleep roi bam lai')
+                else:
+                    suppressed.add(path)               # chi mo lai khi nguoi dung bam
+                    sleep_project(path, 'nguoi dung bam Sleep cua Orca')
+            slept_seen = slept
         try:
             size = os.path.getsize(TRACE)
         except OSError:
