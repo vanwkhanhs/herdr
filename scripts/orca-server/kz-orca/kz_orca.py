@@ -143,7 +143,11 @@ def terminals():
     r = orca('terminal', 'list')
     if not r or not r.get('ok'):
         return None
-    return [t for t in r['result']['terminals'] if not t.get('orphaned')]
+    # Tu Orca 1.4.318 (do tren PC 22/12/2026) pane da ngu (Sleep) VAN nam trong list, kem
+    # ptyId=null, connected=false, verdict='exited' - tinh la song thi khong bao gio dung lai.
+    return [t for t in r['result']['terminals'] if not t.get('orphaned')
+            and t.get('verdict') != 'exited'
+            and not (t.get('ptyId') is None and t.get('connected') is False)]
 
 
 def projects():
