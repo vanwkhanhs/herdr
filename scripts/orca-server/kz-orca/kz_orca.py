@@ -664,9 +664,13 @@ def cmd_watch():
                 new_view = now - last_seen.get(path, 0) > VIEW_GAP
                 last_seen[path] = now
                 active[path] = now
-                if new_view or click:
-                    suppressed.discard(path)
                 changed = path != last_view
+                # Chuyen tu project khac sang cung tinh la mo lai: tu 1.4.277 bam project
+                # thuong CHI ra git status, khong co for-each-ref -> client dong tab E02 roi
+                # bam lai E02 khong mo duoc (23/12/2026). O nguyen project (changed=False)
+                # thi van ngu - nguoi dung vua dong tab / bam Sleep o day.
+                if new_view or click or changed:
+                    suppressed.discard(path)
                 last_view = path
                 if (new_view or changed or click) and path not in suppressed:
                     build_layout(path, 'nguoi dung bam' if click else 'nguoi dung mo')
