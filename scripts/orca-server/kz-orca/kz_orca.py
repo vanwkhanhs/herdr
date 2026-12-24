@@ -197,7 +197,12 @@ def build_layout(path, why=''):
         log('LOI: khong doc duoc terminal list')
         return False
     alive = {t['handle'] for t in terms}
-    update_json(PANES, lambda d: {h: v for h, v in d.items() if h in alive}, {})   # bo pane da chet
+    # Chi bo pane chet CUA project nay. Bo ca pane chet project khac la xoa dau vet Orca
+    # Sleep truoc khi slept_projects kip thay: 24/12/2026 E02 bi Sleep 13:30:08, nguoi dung
+    # sang RV1126B 13:30:12 -> build_layout(RV1126B) xoa so E02 -> tab ngu E02 o lai, bam
+    # E02 luc 14:47 Orca tu danh thuc tab cu, watcher giet + dung moi, client dong tab moi.
+    update_json(PANES, lambda d: {h: v for h, v in d.items()
+                                  if h in alive or v.get('path') != path}, {})
     have = live_roles(path, terms)
     if all(r in have for r in roles):
         return False                                   # da lanh
